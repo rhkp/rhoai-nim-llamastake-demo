@@ -1,0 +1,303 @@
+# NeMo Infrastructure Helm Chart Values
+# Configure all infrastructure components for NeMo microservices
+
+# Global configuration
+global:
+  storageClass: "gp3-csi"
+
+# Feature flags - enable/disable components
+datastore:
+  enabled: true
+
+entityStore:
+  enabled: true
+
+customizer:
+  enabled: true
+
+evaluator:
+  enabled: true
+
+guardrails:
+  enabled: true
+
+jupyter:
+  enabled: true
+
+observability:
+  enabled: true
+
+# Volcano scheduler for GPU job scheduling
+volcano:
+  enabled: false  # Disabled by default - enable only if you need GPU job scheduling
+
+# MLflow configuration (Bitnami Helm chart)
+mlflow:
+  enabled: true
+  global:
+    storageClass: "gp3-csi"
+  tracking:
+    enabled: true
+    auth:
+      enabled: false
+  minio:
+    enabled: true
+    auth:
+      rootUser: "minioadmin"
+      rootPassword: "minioadmin"
+  postgresql:
+    enabled: true
+    auth:
+      username: bn_mlflow
+      password: bn_mlflow
+
+# Jupyter configuration (deployed as custom template)
+jupyterNotebook:
+  enabled: true
+  image: quay.io/jupyter/scipy-notebook:latest
+  token: jupyter
+  storage:
+    size: 5Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      cpu: 1000m
+      memory: 2Gi
+
+# ===== PostgreSQL Configurations =====
+
+# Datastore PostgreSQL
+datastore-pg:
+  auth:
+    username: datastoreuser
+    password: datastorepass
+    database: datastoredb
+  architecture: standalone
+  primary:
+    persistence:
+      storageClass: "gp3-csi"
+      accessModes:
+        - ReadWriteOnce
+      enabled: true
+      size: 500Mi
+
+# Entity Store PostgreSQL
+entity-store-pg:
+  auth:
+    username: entitystoreuser
+    password: entitystorepass
+    database: entitystoredb
+  architecture: standalone
+  primary:
+    persistence:
+      storageClass: "gp3-csi"
+      accessModes:
+        - ReadWriteOnce
+      enabled: true
+      size: 500Mi
+
+# Customizer PostgreSQL
+customizer-pg:
+  auth:
+    username: customizeruser
+    password: customizerpass
+    database: customizerdb
+  architecture: standalone
+  primary:
+    persistence:
+      storageClass: "gp3-csi"
+      accessModes:
+        - ReadWriteOnce
+      enabled: true
+      size: 500Mi
+
+# Evaluator PostgreSQL
+evaluator-pg:
+  auth:
+    username: evaluatoruser
+    password: evaluatorpass
+    database: evaluatordb
+  architecture: standalone
+  primary:
+    persistence:
+      storageClass: "gp3-csi"
+      accessModes:
+        - ReadWriteOnce
+      enabled: true
+      size: 500Mi
+
+# Guardrail PostgreSQL
+guardrail-pg:
+  auth:
+    username: guardrailuser
+    password: guardrailpass
+    database: guardraildb
+  architecture: standalone
+  primary:
+    persistence:
+      storageClass: "gp3-csi"
+      accessModes:
+        - ReadWriteOnce
+      enabled: true
+      size: 500Mi
+
+# ===== Argo Workflows Configuration =====
+argo-workflows:
+  server:
+    serviceAccount:
+      create: true
+      name: argo-server
+  controller:
+    serviceAccount:
+      create: true
+      name: argo-workflow
+    podSecurityContext:
+      runAsNonRoot: true
+      fsGroup: null
+    containerSecurityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+          - ALL
+
+# ===== Milvus Configuration =====
+milvus:
+  cluster:
+    enabled: false
+  etcd:
+    replicaCount: 1
+    persistence:
+      storageClass: "gp3-csi"
+  minio:
+    mode: standalone
+    persistence:
+      storageClass: "gp3-csi"
+  standalone:
+    persistence:
+      persistentVolumeClaim:
+        storageClass: "gp3-csi"
+  podSecurityContext:
+    runAsNonRoot: true
+    fsGroup: null
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+
+# ===== OpenTelemetry Configuration =====
+# Customizer OpenTelemetry Collector
+customizer-otel:
+  mode: deployment
+  image:
+    repository: otel/opentelemetry-collector-k8s
+  config:
+    receivers:
+      otlp:
+        protocols:
+          grpc:
+            endpoint: 0.0.0.0:4317
+          http:
+            endpoint: 0.0.0.0:4318
+    processors:
+      batch: {}
+    exporters:
+      logging:
+        loglevel: debug
+    service:
+      pipelines:
+        traces:
+          receivers: [otlp]
+          processors: [batch]
+          exporters: [logging]
+        metrics:
+          receivers: [otlp]
+          processors: [batch]
+          exporters: [logging]
+  podSecurityContext:
+    runAsNonRoot: true
+    fsGroup: null
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+
+# Evaluator OpenTelemetry Collector
+evaluator-otel:
+  mode: deployment
+  image:
+    repository: otel/opentelemetry-collector-k8s
+  config:
+    receivers:
+      otlp:
+        protocols:
+          grpc:
+            endpoint: 0.0.0.0:4317
+          http:
+            endpoint: 0.0.0.0:4318
+    processors:
+      batch: {}
+    exporters:
+      logging:
+        loglevel: debug
+    service:
+      pipelines:
+        traces:
+          receivers: [otlp]
+          processors: [batch]
+          exporters: [logging]
+        metrics:
+          receivers: [otlp]
+          processors: [batch]
+          exporters: [logging]
+  podSecurityContext:
+    runAsNonRoot: true
+    fsGroup: null
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+
+# ===== Volcano Scheduler Configuration =====
+# BEST PRACTICE: Namespace-scoped webhooks for multi-tenant clusters
+volcano:
+  custom:
+    # Scope webhooks to ONLY this namespace (BEST PRACTICE for shared clusters)
+    webhooks_namespace_selector_expressions:
+      - key: kubernetes.io/metadata.name
+        operator: In
+        values:
+          - arhkp-rhoai  # Replace with {{ .Release.Namespace }} if needed
+    
+    # Resource limits for Volcano components
+    scheduler_resources:
+      limits:
+        cpu: 200m
+        memory: 256Mi
+      requests:
+        cpu: 100m
+        memory: 128Mi
+    
+    controller_resources:
+      limits:
+        cpu: 200m
+        memory: 256Mi
+      requests:
+        cpu: 100m
+        memory: 128Mi
+    
+    admission_resources:
+      limits:
+        cpu: 100m
+        memory: 128Mi
+      requests:
+        cpu: 50m
+        memory: 64Mi
+    
+    # Enable admission webhooks (set to false to disable webhooks entirely)
+    admission_enable: true
+    admission_replicas: 1

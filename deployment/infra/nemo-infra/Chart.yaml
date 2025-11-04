@@ -1,0 +1,111 @@
+apiVersion: v2
+name: nemo-infra
+description: NVIDIA NeMo Microservices Infrastructure - All-in-One Deployment
+type: application
+version: 1.0.0
+appVersion: "1.0"
+
+dependencies:
+  # PostgreSQL instances for NeMo services
+  - name: postgresql
+    version: "15.x.x"
+    repository: https://charts.bitnami.com/bitnami
+    alias: datastore-pg
+    condition: datastore.enabled
+    tags:
+      - database
+      - datastore
+
+  - name: postgresql
+    version: "15.x.x"
+    repository: https://charts.bitnami.com/bitnami
+    alias: entity-store-pg
+    condition: entityStore.enabled
+    tags:
+      - database
+      - entitystore
+
+  - name: postgresql
+    version: "15.x.x"
+    repository: https://charts.bitnami.com/bitnami
+    alias: customizer-pg
+    condition: customizer.enabled
+    tags:
+      - database
+      - customizer
+
+  - name: postgresql
+    version: "15.x.x"
+    repository: https://charts.bitnami.com/bitnami
+    alias: evaluator-pg
+    condition: evaluator.enabled
+    tags:
+      - database
+      - evaluator
+
+  - name: postgresql
+    version: "15.x.x"
+    repository: https://charts.bitnami.com/bitnami
+    alias: guardrail-pg
+    condition: guardrails.enabled
+    tags:
+      - database
+      - guardrails
+
+  # Argo Workflows for Evaluator
+  - name: argo-workflows
+    version: "0.41.x"
+    repository: https://argoproj.github.io/argo-helm
+    condition: evaluator.enabled
+    tags:
+      - workflow
+      - evaluator
+
+  # Milvus for Evaluator
+  - name: milvus
+    version: "4.x.x"
+    repository: https://zilliztech.github.io/milvus-helm/
+    condition: evaluator.enabled
+    tags:
+      - vectordb
+      - evaluator
+
+  # OpenTelemetry Collectors (2 instances: customizer and evaluator)
+  - name: opentelemetry-collector
+    version: "0.93.x"
+    repository: https://open-telemetry.github.io/opentelemetry-helm-charts
+    alias: customizer-otel
+    condition: customizer.enabled
+    tags:
+      - observability
+      - customizer
+
+  - name: opentelemetry-collector
+    version: "0.93.x"
+    repository: https://open-telemetry.github.io/opentelemetry-helm-charts
+    alias: evaluator-otel
+    condition: evaluator.enabled
+    tags:
+      - observability
+      - evaluator
+
+  # MLflow for Customizer experiment tracking
+  - name: mlflow
+    version: "1.0.x"
+    repository: oci://registry-1.docker.io/bitnamicharts
+    condition: mlflow.enabled
+    tags:
+      - mlflow
+      - customizer
+
+  # Volcano Scheduler for GPU job scheduling (namespace-scoped by default)
+  - name: volcano
+    version: "1.9.x"
+    repository: https://volcano-sh.github.io/helm-charts
+    condition: volcano.enabled
+    tags:
+      - scheduler
+      - gpu
+
+maintainers:
+  - name: NVIDIA NeMo Team

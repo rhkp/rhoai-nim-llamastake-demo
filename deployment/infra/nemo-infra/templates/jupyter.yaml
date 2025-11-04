@@ -1,0 +1,80 @@
+{{- if .Values.jupyterNotebook.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: jupyter-workspace
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: {{ .Values.global.storageClass }}
+  resources:
+    requests:
+      storage: {{ .Values.jupyterNotebook.storage.size }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jupyter
+  labels:
+    app: jupyter
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: jupyter
+  template:
+    metadata:
+      labels:
+        app: jupyter
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        fsGroup: 1000
+      containers:
+      - name: jupyter
+        image: {{ .Values.jupyterNotebook.image }}
+        command:
+          - start-notebook.sh
+        args:
+          - --NotebookApp.token={{ .Values.jupyterNotebook.token }}
+          - --NotebookApp.allow_origin='*'
+          - --NotebookApp.ip=0.0.0.0
+          - --NotebookApp.port=8888
+        ports:
+        - containerPort: 8888
+          name: http
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
+        volumeMounts:
+        - name: workspace
+          mountPath: /home/jovyan/work
+        resources:
+          {{- toYaml .Values.jupyterNotebook.resources | nindent 10 }}
+        env:
+        - name: JUPYTER_ENABLE_LAB
+          value: "yes"
+      volumes:
+      - name: workspace
+        persistentVolumeClaim:
+          claimName: jupyter-workspace
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jupyter
+  labels:
+    app: jupyter
+spec:
+  type: ClusterIP
+  ports:
+  - port: 8888
+    targetPort: 8888
+    protocol: TCP
+    name: http
+  selector:
+    app: jupyter
+{{- end }}
